@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <circle cx="100" cy="100" r="90" fill="#4CAF50"/>
+  <ellipse cx="100" cy="130" rx="55" ry="40" fill="#8BC34A"/>
+  <circle cx="70" cy="85" r="12" fill="white"/>
+  <circle cx="130" cy="85" r="12" fill="white"/>
+  <circle cx="72" cy="83" r="5" fill="#333"/>
+  <circle cx="132" cy="83" r="5" fill="#333"/>
+  <ellipse cx="100" cy="115" rx="20" ry="10" fill="#5D4037"/>
+  <path d="M60 80 Q60 50 100 45 Q140 50 140 80" fill="#2E7D32"/>
+  <rect x="45" y="160" width="110" height="6" rx="3" fill="#795548"/>
+  <text x="100" y="192" text-anchor="middle" fill="white" font-size="28" font-weight="bold" font-family="Arial">SHREK 2</text>
+</svg>

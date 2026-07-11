@@ -1,0 +1,14 @@
+# Compiled binaries (keep the release exe but ignore any local copies)
+*.exe
+!Shrek2Trainer.exe
+
+# Windows
+Thumbs.db
+*.cab
+*.msi
+*.log
+
+# IDE
+*.user
+*.suo
+.vs/
