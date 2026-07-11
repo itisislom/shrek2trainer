@@ -538,27 +538,51 @@ public class TrainerForm : Form
     {
         new Thread(() =>
         {
-            // 1. Open console, summon, then switch
-            PostKeyToGame(hwnd, 0x7A); // F11
-            Thread.Sleep(100);
             string summon = "summon " + CharClasses[idx];
+            string swtch  = "SwitchControlToPawn " + CharTags[idx];
+            SetForegroundWindow(hwnd);
+            Thread.Sleep(80);
+            // Open console (F11)
+            INPUT[] f11 = new INPUT[2];
+            f11[0].type = INPUT_KEYBOARD; f11[0].u.ki.wVk = 0x7A;
+            f11[1].type = INPUT_KEYBOARD; f11[1].u.ki.wVk = 0x7A; f11[1].u.ki.dwFlags = KEYEVENTF_KEYUP;
+            SendInput(2, f11, Marshal.SizeOf(typeof(INPUT)));
+            Thread.Sleep(120);
+            // Type summon command via Unicode
             foreach (char c in summon.ToLower())
             {
-                PostMessage(hwnd, 0x0102, (IntPtr)c, IntPtr.Zero);
+                INPUT[] inp = new INPUT[2];
+                inp[0].type = INPUT_KEYBOARD; inp[0].u.ki.wScan = (ushort)c; inp[0].u.ki.dwFlags = 0x0004;
+                inp[1].type = INPUT_KEYBOARD; inp[1].u.ki.wScan = (ushort)c; inp[1].u.ki.dwFlags = 0x0004 | KEYEVENTF_KEYUP;
+                SendInput(2, inp, Marshal.SizeOf(typeof(INPUT)));
                 Thread.Sleep(15);
             }
-            PostKeyToGame(hwnd, 0x0D); // Enter
+            // Enter
+            INPUT[] ent = new INPUT[2];
+            ent[0].type = INPUT_KEYBOARD; ent[0].u.ki.wVk = 0x0D;
+            ent[1].type = INPUT_KEYBOARD; ent[1].u.ki.wVk = 0x0D; ent[1].u.ki.dwFlags = KEYEVENTF_KEYUP;
+            SendInput(2, ent, Marshal.SizeOf(typeof(INPUT)));
             Thread.Sleep(120);
-            // 2. Switch to the tag
-            string sw = "SwitchControlToPawn " + CharTags[idx];
-            foreach (char c in sw.ToLower())
+            // Type switch command
+            foreach (char c in swtch.ToLower())
             {
-                PostMessage(hwnd, 0x0102, (IntPtr)c, IntPtr.Zero);
+                INPUT[] inp = new INPUT[2];
+                inp[0].type = INPUT_KEYBOARD; inp[0].u.ki.wScan = (ushort)c; inp[0].u.ki.dwFlags = 0x0004;
+                inp[1].type = INPUT_KEYBOARD; inp[1].u.ki.wScan = (ushort)c; inp[1].u.ki.dwFlags = 0x0004 | KEYEVENTF_KEYUP;
+                SendInput(2, inp, Marshal.SizeOf(typeof(INPUT)));
                 Thread.Sleep(15);
             }
-            PostKeyToGame(hwnd, 0x0D); // Enter
-            Thread.Sleep(100);
-            PostKeyToGame(hwnd, 0x7A); // F11 = close
+            // Enter
+            INPUT[] ent2 = new INPUT[2];
+            ent2[0].type = INPUT_KEYBOARD; ent2[0].u.ki.wVk = 0x0D;
+            ent2[1].type = INPUT_KEYBOARD; ent2[1].u.ki.wVk = 0x0D; ent2[1].u.ki.dwFlags = KEYEVENTF_KEYUP;
+            SendInput(2, ent2, Marshal.SizeOf(typeof(INPUT)));
+            Thread.Sleep(120);
+            // Close console (F11)
+            INPUT[] f11c = new INPUT[2];
+            f11c[0].type = INPUT_KEYBOARD; f11c[0].u.ki.wVk = 0x7A;
+            f11c[1].type = INPUT_KEYBOARD; f11c[1].u.ki.wVk = 0x7A; f11c[1].u.ki.dwFlags = KEYEVENTF_KEYUP;
+            SendInput(2, f11c, Marshal.SizeOf(typeof(INPUT)));
         }) { IsBackground = true }.Start();
     }
 
