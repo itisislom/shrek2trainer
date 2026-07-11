@@ -24,6 +24,7 @@ public class TrainerForm : Form
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr wp, IntPtr lp);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public InputUnion u; }
     [StructLayout(LayoutKind.Explicit)]   public struct InputUnion
@@ -461,17 +462,26 @@ public class TrainerForm : Form
         {
             IntPtr hwnd = FindGameHwnd();
             if (hwnd == IntPtr.Zero) return;
-            PostKeyToGame(hwnd, 0x7A); // F11 = ToggleConsole
-            Thread.Sleep(100);
+            SetForegroundWindow(hwnd);
+            Thread.Sleep(80);
+            // Open console (F11)
+            PostKeyToGame(hwnd, 0x7A);
+            Thread.Sleep(120);
+            // Type command via SendInput + KEYEVENTF_UNICODE
             foreach (char c in cmd.ToLower())
             {
-                PostMessage(hwnd, WM_CHAR, (IntPtr)c, IntPtr.Zero);
+                INPUT[] inp = new INPUT[2];
+                inp[0].type = INPUT_KEYBOARD; inp[0].u.ki.wScan = (ushort)c; inp[0].u.ki.dwFlags = 0x0004; // KEYEVENTF_UNICODE
+                inp[1].type = INPUT_KEYBOARD; inp[1].u.ki.wScan = (ushort)c; inp[1].u.ki.dwFlags = 0x0004 | KEYEVENTF_KEYUP;
+                SendInput(2, inp, Marshal.SizeOf(typeof(INPUT)));
                 Thread.Sleep(15);
             }
-            Thread.Sleep(50);
-            PostKeyToGame(hwnd, 0x0D); // Enter
-            Thread.Sleep(100);
-            PostKeyToGame(hwnd, 0x7A); // F11 = close console
+            Thread.Sleep(80);
+            // Enter
+            PostKeyToGame(hwnd, 0x0D);
+            Thread.Sleep(120);
+            // Close console (F11)
+            PostKeyToGame(hwnd, 0x7A);
             Invoke(new Action(() =>
             {
                 lblCoinsStatus.ForeColor = cAccent;
@@ -490,8 +500,6 @@ public class TrainerForm : Form
         if (idx < 0 || gameExe == "" || !File.Exists(gameExe)) return;
         ApplyIniBindings(Path.GetDirectoryName(gameExe));
         Process.Start(new ProcessStartInfo { FileName = gameExe, WorkingDirectory = Path.GetDirectoryName(gameExe), Arguments = LevelMaps[idx], UseShellExecute = true });
-        if (withTrainer)
-            new Thread(() => { Thread.Sleep(3000); Invoke(new Action(() => { this.Activate(); this.BringToFront(); })); }) { IsBackground = true }.Start();
     }
 
     void ApplyIniBindings(string sysDir)
