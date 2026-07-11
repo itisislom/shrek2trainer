@@ -288,7 +288,7 @@ public class TrainerForm : Form
         GroupBox grpChars = new GroupBox
         {
             Font = fBold, ForeColor = cGold,
-            Size = new Size(472, 136), Location = new Point(8, 208),
+            Size = new Size(490, 136), Location = new Point(8, 208),
             Text = "Characters"
         };
         tabTrainer.Controls.Add(grpChars);
@@ -334,7 +334,7 @@ public class TrainerForm : Form
         {
             Text = "Auto-spawn: OFF",
             Size = new Size(228, 28),
-            Location = new Point(12 + 4 * 116, 24 + 2 * 34),
+            Location = new Point(12 + 2 * 116, 24 + 2 * 34),
             FlatStyle = FlatStyle.Flat,
             BackColor = cRed,
             ForeColor = Color.White,
