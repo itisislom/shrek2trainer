@@ -136,8 +136,20 @@ public class TrainerForm : Form
     bool noclipEnabled, godModeEnabled, noclipShiftDown, noclipSpaceDown;
     bool insertPrev, deletePrev, f12Prev;
     bool[] fKeyPrev = new bool[10]; // F1–F10 tracking
+    bool autoSpawn = false;
     string lang = "EN";
     string gameDir, gameExe;
+
+    // Character-level VK mapping for INI-bind approach, plus
+    // Unreal class-name mapping for the auto-spawn console approach.
+    static readonly string[] CharTags = { "shrek", "humanshrek", "donkey", "donkey",
+                                          "pib",   "fiona",      "king",   "MONGO",
+                                          "MONGOWITHOUTSHREK", "MONGO" };
+    static readonly string[] CharClasses = { "SHGame.Shrek",           "SHGame.HumanShrek",
+                                             "SHGame.Donkey",          "SHGame.Donkey",
+                                             "SHGame.PussInBoots",     "SHGame.Fiona",
+                                             "SHGame.KingHarold",      "SHGame.Mongo",
+                                             "SHGame.MongoWithoutShrek","SHGame.Mongo" };
 
     // ─── Controls ─────────────────────────────────────────────────────────────
 
@@ -308,11 +320,34 @@ public class TrainerForm : Form
             {
                 if (!CheckGame()) return;
                 IntPtr hwnd = FindGameHwnd();
-                if (hwnd != IntPtr.Zero)
+                if (hwnd == IntPtr.Zero) return;
+                if (autoSpawn)
+                    SpawnAndSwitch(ci, hwnd);
+                else
                     PostKeyToGame(hwnd, charVks[ci]);
             };
             grpChars.Controls.Add(b);
         }
+
+        // ── Auto-spawn toggle ──────────────────────────────────────────────────
+        var btnSpawn = new Button
+        {
+            Text = "Auto-spawn: OFF",
+            Size = new Size(228, 28),
+            Location = new Point(12 + 4 * 116, 24 + 2 * 34),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = cRed,
+            ForeColor = Color.White,
+            Font = new Font("Segoe UI", 8.5f, FontStyle.Bold)
+        };
+        btnSpawn.FlatAppearance.BorderSize = 0;
+        btnSpawn.Click += (s, e) =>
+        {
+            autoSpawn = !autoSpawn;
+            btnSpawn.Text = "Auto-spawn: " + (autoSpawn ? "ON" : "OFF");
+            btnSpawn.BackColor = autoSpawn ? cGreen : cRed;
+        };
+        grpChars.Controls.Add(btnSpawn);
 
         // Guide
         lblGuide = new Label { Font = new Font("Consolas", 9f), ForeColor = cMuted, Location = new Point(8, 316), Size = new Size(472, 82), BackColor = cCard, Padding = new Padding(12) };
@@ -379,7 +414,8 @@ public class TrainerForm : Form
             + "  Insert         Toggle Noclip (ghost mode)\n"
             + "  Delete         Disable Noclip (walk mode)\n"
             + "  F12            Toggle God Mode\n"
-            + "  F1-F10         Switch character (F9 = Mongo w/o Shrek)\n\n"
+            + "  F1-F10         Switch character (F9 = Mongo w/o Shrek)\n"
+            + "  Auto-spawn     Toggle in trainer UI — if ON, summon + switch\n\n"
             + "Coins are sent via console command (F11).\n"
             + "No keybinds needed — only the trainer can send them.\n\n"
             + "Character switching only works when trainer is active.\n"
@@ -388,7 +424,8 @@ public class TrainerForm : Form
             + "  Insert         Вкл/Выкл ноуклип\n"
             + "  Delete         Выключить ноуклип\n"
             + "  F12            Вкл/Выкл бессмертие\n"
-            + "  F1-F10         Switch character (F9 = Mongo w/o Shrek)\n\n"
+            + "  F1-F10         Смена персонажа\n"
+            + "  Auto-spawn     Кнопка в трейнере — summon + switch\n\n"
             + "Монеты отправляются через консоль (F11).\n"
             + "Без трейнера монеты не добавить.\n\n"
             + "Смена персонажа и всё остальное — только через трейнер.\n"
@@ -478,6 +515,53 @@ public class TrainerForm : Form
         }) { IsBackground = true }.Start();
     }
 
+    // ─── Auto-spawn helpers ───────────────────────────────────────────────────
+
+    void DoConsoleCommand(string cmd)
+    {
+        IntPtr hwnd = FindGameHwnd();
+        if (hwnd == IntPtr.Zero) return;
+        PostKeyToGame(hwnd, 0x7A); // F11 = ToggleConsole
+        Thread.Sleep(100);
+        foreach (char c in cmd.ToLower())
+        {
+            PostMessage(hwnd, 0x0102, (IntPtr)c, IntPtr.Zero); // WM_CHAR
+            Thread.Sleep(15);
+        }
+        Thread.Sleep(50);
+        PostKeyToGame(hwnd, 0x0D); // Enter
+        Thread.Sleep(100);
+        PostKeyToGame(hwnd, 0x7A); // F11 = close console
+    }
+
+    void SpawnAndSwitch(int idx, IntPtr hwnd)
+    {
+        new Thread(() =>
+        {
+            // 1. Open console, summon, then switch
+            PostKeyToGame(hwnd, 0x7A); // F11
+            Thread.Sleep(100);
+            string summon = "summon " + CharClasses[idx];
+            foreach (char c in summon.ToLower())
+            {
+                PostMessage(hwnd, 0x0102, (IntPtr)c, IntPtr.Zero);
+                Thread.Sleep(15);
+            }
+            PostKeyToGame(hwnd, 0x0D); // Enter
+            Thread.Sleep(120);
+            // 2. Switch to the tag
+            string sw = "SwitchControlToPawn " + CharTags[idx];
+            foreach (char c in sw.ToLower())
+            {
+                PostMessage(hwnd, 0x0102, (IntPtr)c, IntPtr.Zero);
+                Thread.Sleep(15);
+            }
+            PostKeyToGame(hwnd, 0x0D); // Enter
+            Thread.Sleep(100);
+            PostKeyToGame(hwnd, 0x7A); // F11 = close
+        }) { IsBackground = true }.Start();
+    }
+
     // ─── Level launch ─────────────────────────────────────────────────────────
 
     void LaunchLevel(bool withTrainer)
@@ -562,7 +646,12 @@ public class TrainerForm : Form
         {
             bool pressed = (GetAsyncKeyState(FkVkCodes[i]) & 0x8000) != 0;
             if (pressed && !fKeyPrev[i])
-                PostKeyToGame(hwnd, FkTargetVks[i]);
+            {
+                if (autoSpawn)
+                    SpawnAndSwitch(i, hwnd);
+                else
+                    PostKeyToGame(hwnd, FkTargetVks[i]);
+            }
             fKeyPrev[i] = pressed;
         }
 
