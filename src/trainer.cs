@@ -44,7 +44,6 @@ public class TrainerForm : Form
     const uint KEYEVENTF_KEYUP = 0x0002;
     const uint WM_KEYDOWN      = 0x0100;
     const uint WM_KEYUP        = 0x0101;
-    const uint WM_CHAR         = 0x0102;
 
     // ─── Key helpers ─────────────────────────────────────────────────────────
 
@@ -120,12 +119,16 @@ public class TrainerForm : Form
         "F18=SwitchControlToPawn fiona",
         "F19=SwitchControlToPawn king",
         "F20=SwitchControlToPawn MONGO",
-        // F21 reserved, F22 = Mongo (duplicate)
+        "F21=SwitchControlToPawn MONGOWITHOUTSHREK",
         "F22=SwitchControlToPawn MONGO",
         "F11=ToggleConsole",
         "F12=i am the best | god",
         "Insert=fly | ghost",
-        "Delete=walk"
+        "Delete=walk",
+        "Home=AddCoins 100",
+        "PageUp=AddCoins 1000",
+        "End=AddCoins 10000",
+        "PageDown=AddCoins 50000"
     };
 
     // ─── State ────────────────────────────────────────────────────────────────
@@ -256,10 +259,10 @@ public class TrainerForm : Form
         foreach (Button b in new[] { btnCoins100, btnCoins1000, btnCoins10000, btnCoins50000 })
             b.ForeColor = Color.FromArgb(30, 24, 8);
 
-        btnCoins100.Click   += (s, e) => DoConsoleCommand("AddCoins 100",     "100");
-        btnCoins1000.Click  += (s, e) => DoConsoleCommand("AddCoins 1000",   "1,000");
-        btnCoins10000.Click += (s, e) => DoConsoleCommand("AddCoins 10000",  "10,000");
-        btnCoins50000.Click += (s, e) => DoConsoleCommand("AddCoins 50000",  "50,000");
+        btnCoins100.Click   += (s, e) => AddCoinsHotkey(0x24, "100");
+        btnCoins1000.Click  += (s, e) => AddCoinsHotkey(0x21, "1,000");
+        btnCoins10000.Click += (s, e) => AddCoinsHotkey(0x23, "10,000");
+        btnCoins50000.Click += (s, e) => AddCoinsHotkey(0x22, "50,000");
 
         grpCoins.Controls.AddRange(new Control[] { btnCoins100, btnCoins1000, btnCoins10000, btnCoins50000 });
 
@@ -273,15 +276,17 @@ public class TrainerForm : Form
         GroupBox grpChars = new GroupBox
         {
             Font = fBold, ForeColor = cGold,
-            Size = new Size(472, 100), Location = new Point(8, 208),
+            Size = new Size(472, 136), Location = new Point(8, 208),
             Text = "Characters"
         };
         tabTrainer.Controls.Add(grpChars);
 
-        string[] charNames = { "Shrek", "H.Shrek", "Donkey", "Donkey2",
-                               "PIB",   "Fiona",  "King",   "Mongo" };
+        string[] charNames = { "Shrek",   "H.Shrek",  "Donkey",  "Donkey2",
+                               "PIB",     "Fiona",    "King",    "Mongo",
+                               "M woShrek","Mongo" };
         ushort[] charVks   = { 0x7C, 0x7D, 0x7E, 0x7F,
-                               0x80, 0x81, 0x82, 0x83 };
+                               0x80, 0x81, 0x82, 0x83,
+                               0x84, 0x85 };
         for (int i = 0; i < charNames.Length; i++)
         {
             int ci = i; // capture for closure
@@ -374,7 +379,7 @@ public class TrainerForm : Form
             + "  Insert         Toggle Noclip (ghost mode)\n"
             + "  Delete         Disable Noclip (walk mode)\n"
             + "  F12            Toggle God Mode\n"
-            + "  F1-F8 / F10    Switch character (F9 disabled — BossFGM)\n\n"
+            + "  F1-F10         Switch character (F9 = Mongo w/o Shrek)\n\n"
             + "Coins are sent via console command (F11).\n"
             + "No keybinds needed — only the trainer can send them.\n\n"
             + "Character switching only works when trainer is active.\n"
@@ -383,7 +388,7 @@ public class TrainerForm : Form
             + "  Insert         Вкл/Выкл ноуклип\n"
             + "  Delete         Выключить ноуклип\n"
             + "  F12            Вкл/Выкл бессмертие\n"
-            + "  F1-F8 / F10    Смена персонажа (F9 отключён — BossFGM)\n\n"
+            + "  F1-F10         Switch character (F9 = Mongo w/o Shrek)\n\n"
             + "Монеты отправляются через консоль (F11).\n"
             + "Без трейнера монеты не добавить.\n\n"
             + "Смена персонажа и всё остальное — только через трейнер.\n"
@@ -453,7 +458,7 @@ public class TrainerForm : Form
         Invoke(new Action(() => { btnGodMode.BackColor = godModeEnabled ? cGreen : cRed; UpdateLanguage(); }));
     }
 
-    void DoConsoleCommand(string cmd, string amountLabel)
+    void AddCoinsHotkey(ushort vk, string amountLabel)
     {
         if (!CheckGame()) return;
         lblCoinsStatus.ForeColor = cMuted;
@@ -462,26 +467,7 @@ public class TrainerForm : Form
         {
             IntPtr hwnd = FindGameHwnd();
             if (hwnd == IntPtr.Zero) return;
-            SetForegroundWindow(hwnd);
-            Thread.Sleep(80);
-            // Open console (F11)
-            PostKeyToGame(hwnd, 0x7A);
-            Thread.Sleep(120);
-            // Type command via SendInput + KEYEVENTF_UNICODE
-            foreach (char c in cmd.ToLower())
-            {
-                INPUT[] inp = new INPUT[2];
-                inp[0].type = INPUT_KEYBOARD; inp[0].u.ki.wScan = (ushort)c; inp[0].u.ki.dwFlags = 0x0004; // KEYEVENTF_UNICODE
-                inp[1].type = INPUT_KEYBOARD; inp[1].u.ki.wScan = (ushort)c; inp[1].u.ki.dwFlags = 0x0004 | KEYEVENTF_KEYUP;
-                SendInput(2, inp, Marshal.SizeOf(typeof(INPUT)));
-                Thread.Sleep(15);
-            }
-            Thread.Sleep(80);
-            // Enter
-            PostKeyToGame(hwnd, 0x0D);
-            Thread.Sleep(120);
-            // Close console (F11)
-            PostKeyToGame(hwnd, 0x7A);
+            PostKeyToGame(hwnd, vk);
             Invoke(new Action(() =>
             {
                 lblCoinsStatus.ForeColor = cAccent;
