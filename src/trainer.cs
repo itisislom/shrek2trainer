@@ -43,13 +43,7 @@ public class TrainerForm : Form
     const uint KEYEVENTF_KEYUP = 0x0002;
     const uint WM_KEYDOWN      = 0x0100;
     const uint WM_KEYUP        = 0x0101;
-
-    // Virtual-key codes for the new coin hotkeys (chosen to avoid colliding
-    // with F1–F12 / Insert / Delete, which are already bound to other exec commands)
-    const ushort VK_HOME  = 0x24;
-    const ushort VK_PRIOR = 0x21; // Page Up
-    const ushort VK_END   = 0x23;
-    const ushort VK_NEXT  = 0x22; // Page Down
+    const uint WM_CHAR         = 0x0102;
 
     // ─── Key helpers ─────────────────────────────────────────────────────────
 
@@ -111,33 +105,33 @@ public class TrainerForm : Form
         "Бонус – Бобовый стебель (рассвет)", "Бонус – Бобовый стебель (рыцарь)"
     };
 
+    // Character keys are mapped to F13-F22 so the game never sees raw F1-F10.
+    // The trainer intercepts F1-F10 and posts the corresponding F13-F22 instead.
+    // F9 (BossFGM) intentionally omitted — class BossFGM extends BossPawn, not
+    // KWPawn, so SwitchControlToPawn can never find it.  F10 (Mongo) is kept
+    // with the correct tag from the cutscene files (PawnTag=MONGO).
     static readonly string[] Bindings = {
-        "F1=SwitchControlToPawn shrek | ThrowSwitch shrek | SetShrek",
-        "F2=SwitchControlToPawn humanshrek | ThrowSwitch humanshrek | SetHumanShrek",
-        "F3=SwitchControlToPawn donkey | ThrowSwitch donkey | SetDonkey",
-        "F4=SwitchControlToPawn donkey",
-        "F5=SwitchControlToPawn pib | ThrowSwitch pib | SetPib",
-        "F6=SwitchControlToPawn fiona",
-        "F7=SwitchControlToPawn king",
-        "F8=SwitchControlToPawn lillian",
-        "F9=SwitchControlToPawn fgm | SwitchControlToPawn BossFGM0 | SwitchControlToPawn CSFGM0 | SwitchControlToPawn SavePointFairy | SwitchControlToPawn SAVEPOINTFAIRY | SwitchControlToPawn SavePointFairy0 | SwitchControlToPawn SavePointFairy1 | SwitchControlToPawn SavePointFairy2 | SwitchControlToPawn SavePointFairy3 | SwitchControlToPawn SavePointFairy4 | SwitchControlToPawn SavePointFairy5 | ThrowSwitch fgm | SetFGM",
-        "F10=SwitchControlToPawn mongo | ThrowSwitch mongo | SetMongo",
+        "F13=SwitchControlToPawn shrek",
+        "F14=SwitchControlToPawn humanshrek",
+        "F15=SwitchControlToPawn donkey",
+        "F16=SwitchControlToPawn donkey",
+        "F17=SwitchControlToPawn pib",
+        "F18=SwitchControlToPawn fiona",
+        "F19=SwitchControlToPawn king",
+        "F20=SwitchControlToPawn MONGO",
+        // F21 reserved, F22 = Mongo (duplicate)
+        "F22=SwitchControlToPawn MONGO",
         "F11=ToggleConsole",
         "F12=i am the best | god",
         "Insert=fly | ghost",
-        "Delete=walk",
-        // Coins — calls ShrekController.AddCoins(H) directly, the same exec-command
-        // pipeline that already makes F12/Insert/Delete work, no console needed.
-        "Home=AddCoins 100",
-        "PageUp=AddCoins 1000",
-        "End=AddCoins 10000",
-        "PageDown=AddCoins 50000"
+        "Delete=walk"
     };
 
     // ─── State ────────────────────────────────────────────────────────────────
 
     bool noclipEnabled, godModeEnabled, noclipShiftDown, noclipSpaceDown;
     bool insertPrev, deletePrev, f12Prev;
+    bool[] fKeyPrev = new bool[10]; // F1–F10 tracking
     string lang = "EN";
     string gameDir, gameExe;
 
@@ -175,13 +169,21 @@ public class TrainerForm : Form
 
     public TrainerForm()
     {
-        gameDir = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule.FileName);
+        // Find game root: first try our own dir, then walk up one level.
+        string exeDir = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule.FileName);
+        gameDir = exeDir;
+        string probe = Path.Combine(gameDir, "System", "game.exe");
+        if (!File.Exists(probe))
+        {
+            gameDir = Path.GetDirectoryName(exeDir); // walk up (trainer_repo → game root)
+            probe = Path.Combine(gameDir, "System", "game.exe");
+        }
+        if (!File.Exists(probe)) gameDir = exeDir; // fallback
         gameExe = Path.Combine(gameDir, "System", "game.exe");
         if (!File.Exists(gameExe)) gameExe = "";
         InitializeComponent();
         UpdateLanguage();
-        // Write bindings (incl. F11=ToggleConsole and the coin hotkeys) so
-        // they're active the moment the game reads its ini at startup.
+        // Write bindings so they're active the moment the game reads its ini.
         string sysDir = Path.Combine(gameDir, "System");
         if (Directory.Exists(sysDir)) ApplyIniBindings(sysDir);
     }
@@ -253,18 +255,61 @@ public class TrainerForm : Form
         foreach (Button b in new[] { btnCoins100, btnCoins1000, btnCoins10000, btnCoins50000 })
             b.ForeColor = Color.FromArgb(30, 24, 8);
 
-        btnCoins100.Click   += (s, e) => AddCoinsHotkey(VK_HOME,  "100");
-        btnCoins1000.Click  += (s, e) => AddCoinsHotkey(VK_PRIOR, "1,000");
-        btnCoins10000.Click += (s, e) => AddCoinsHotkey(VK_END,   "10,000");
-        btnCoins50000.Click += (s, e) => AddCoinsHotkey(VK_NEXT,  "50,000");
+        btnCoins100.Click   += (s, e) => DoConsoleCommand("AddCoins 100",     "100");
+        btnCoins1000.Click  += (s, e) => DoConsoleCommand("AddCoins 1000",   "1,000");
+        btnCoins10000.Click += (s, e) => DoConsoleCommand("AddCoins 10000",  "10,000");
+        btnCoins50000.Click += (s, e) => DoConsoleCommand("AddCoins 50000",  "50,000");
 
         grpCoins.Controls.AddRange(new Control[] { btnCoins100, btnCoins1000, btnCoins10000, btnCoins50000 });
 
         lblCoinsStatus = new Label { Font = new Font("Segoe UI Italic", 8.5f), ForeColor = cMuted, Location = new Point(12, 92), Size = new Size(448, 22) };
         grpCoins.Controls.Add(lblCoinsStatus);
 
+        // ── Character-switch buttons ─────────────────────────────────────────
+        // F1-F10 are intercepted by the trainer and forwarded as F13-F22 to the
+        // game.  These buttons call the same forwarding so clicking them works too.
+
+        GroupBox grpChars = new GroupBox
+        {
+            Font = fBold, ForeColor = cGold,
+            Size = new Size(472, 100), Location = new Point(8, 208),
+            Text = "Characters"
+        };
+        tabTrainer.Controls.Add(grpChars);
+
+        string[] charNames = { "Shrek", "H.Shrek", "Donkey", "Donkey2",
+                               "PIB",   "Fiona",  "King",   "Mongo" };
+        ushort[] charVks   = { 0x7C, 0x7D, 0x7E, 0x7F,
+                               0x80, 0x81, 0x82, 0x83 };
+        for (int i = 0; i < charNames.Length; i++)
+        {
+            int ci = i; // capture for closure
+            int col = i % 4;
+            int row = i / 4;
+            var b = new Button
+            {
+                Text = "F" + (ci + 1) + " " + charNames[i],
+                Size = new Size(108, 28),
+                Location = new Point(12 + col * 116, 24 + row * 34),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = cCard,
+                ForeColor = cText,
+                Font = new Font("Segoe UI", 8.5f)
+            };
+            b.FlatAppearance.BorderSize = 1;
+            b.FlatAppearance.BorderColor = cMuted;
+            b.Click += (s, e) =>
+            {
+                if (!CheckGame()) return;
+                IntPtr hwnd = FindGameHwnd();
+                if (hwnd != IntPtr.Zero)
+                    PostKeyToGame(hwnd, charVks[ci]);
+            };
+            grpChars.Controls.Add(b);
+        }
+
         // Guide
-        lblGuide = new Label { Font = new Font("Consolas", 9f), ForeColor = cMuted, Location = new Point(8, 210), Size = new Size(472, 186), BackColor = cCard, Padding = new Padding(12) };
+        lblGuide = new Label { Font = new Font("Consolas", 9f), ForeColor = cMuted, Location = new Point(8, 316), Size = new Size(472, 82), BackColor = cCard, Padding = new Padding(12) };
         tabTrainer.Controls.Add(lblGuide);
 
         // ── Levels tab ───────────────────────────────────────────────────────
@@ -328,26 +373,20 @@ public class TrainerForm : Form
             + "  Insert         Toggle Noclip (ghost mode)\n"
             + "  Delete         Disable Noclip (walk mode)\n"
             + "  F12            Toggle God Mode\n"
-            + "  F1-F10         Switch character\n\n"
-            + "Coins (also work as hotkeys, in-level):\n"
-            + "  Home           +100 coins\n"
-            + "  Page Up        +1,000 coins\n"
-            + "  End            +10,000 coins\n"
-            + "  Page Down      +50,000 coins\n\n"
-            + "Coins are applied via the game's own AddCoins exec\n"
-            + "command — instant, no memory editing, no console."
+            + "  F1-F8 / F10    Switch character (F9 disabled — BossFGM)\n\n"
+            + "Coins are sent via console command (F11).\n"
+            + "No keybinds needed — only the trainer can send them.\n\n"
+            + "Character switching only works when trainer is active.\n"
+            + "The game only sees F13-F22 bindings in DefUser.ini."
             : "Горячие клавиши:\n\n"
             + "  Insert         Вкл/Выкл ноуклип\n"
             + "  Delete         Выключить ноуклип\n"
             + "  F12            Вкл/Выкл бессмертие\n"
-            + "  F1-F10         Смена персонажа\n\n"
-            + "Монеты (тоже работают как хоткеи, в уровне):\n"
-            + "  Home           +100 монет\n"
-            + "  Page Up        +1 000 монет\n"
-            + "  End            +10 000 монет\n"
-            + "  Page Down      +50 000 монет\n\n"
-            + "Монеты добавляются через встроенную команду\n"
-            + "AddCoins — мгновенно, без правки памяти и консоли.";
+            + "  F1-F8 / F10    Смена персонажа (F9 отключён — BossFGM)\n\n"
+            + "Монеты отправляются через консоль (F11).\n"
+            + "Без трейнера монеты не добавить.\n\n"
+            + "Смена персонажа и всё остальное — только через трейнер.\n"
+            + "В DefUser.ini игра видит только F13-F22.";
 
         int sel = lstLevels.SelectedIndex;
         lstLevels.Items.Clear();
@@ -413,7 +452,7 @@ public class TrainerForm : Form
         Invoke(new Action(() => { btnGodMode.BackColor = godModeEnabled ? cGreen : cRed; UpdateLanguage(); }));
     }
 
-    void AddCoinsHotkey(ushort vk, string amountLabel)
+    void DoConsoleCommand(string cmd, string amountLabel)
     {
         if (!CheckGame()) return;
         lblCoinsStatus.ForeColor = cMuted;
@@ -422,7 +461,17 @@ public class TrainerForm : Form
         {
             IntPtr hwnd = FindGameHwnd();
             if (hwnd == IntPtr.Zero) return;
-            PostKeyToGame(hwnd, vk);
+            PostKeyToGame(hwnd, 0x7A); // F11 = ToggleConsole
+            Thread.Sleep(100);
+            foreach (char c in cmd.ToLower())
+            {
+                PostMessage(hwnd, WM_CHAR, (IntPtr)c, IntPtr.Zero);
+                Thread.Sleep(15);
+            }
+            Thread.Sleep(50);
+            PostKeyToGame(hwnd, 0x0D); // Enter
+            Thread.Sleep(100);
+            PostKeyToGame(hwnd, 0x7A); // F11 = close console
             Invoke(new Action(() =>
             {
                 lblCoinsStatus.ForeColor = cAccent;
@@ -470,6 +519,12 @@ public class TrainerForm : Form
 
     // ─── Main loop ───────────────────────────────────────────────────────────
 
+    // VK codes for F1–F10 and their mapped targets F13–F22
+    static readonly ushort[] FkVkCodes   = { 0x70, 0x71, 0x72, 0x73, 0x74,
+                                             0x75, 0x76, 0x77, 0x78, 0x79 };
+    static readonly ushort[] FkTargetVks = { 0x7C, 0x7D, 0x7E, 0x7F, 0x80,
+                                             0x81, 0x82, 0x83, 0x84, 0x85 };
+
     void LoopTick(object sender, EventArgs e)
     {
         UpdateStatusLabel();
@@ -477,16 +532,45 @@ public class TrainerForm : Form
         if (hwnd == IntPtr.Zero) return;
 
         bool ins = (GetAsyncKeyState(0x2D) & 0x8000) != 0;
-        if (ins && !insertPrev) { noclipEnabled = !noclipEnabled; btnNoclip.BackColor = noclipEnabled ? cGreen : cRed; UpdateLanguage(); }
+        if (ins && !insertPrev)
+        {
+            noclipEnabled = !noclipEnabled;
+            btnNoclip.BackColor = noclipEnabled ? cGreen : cRed;
+            UpdateLanguage();
+            PostKeyToGame(hwnd, 0x2D);
+        }
         insertPrev = ins;
 
         bool del = (GetAsyncKeyState(0x2E) & 0x8000) != 0;
-        if (del && !deletePrev && noclipEnabled) { noclipEnabled = false; btnNoclip.BackColor = cRed; UpdateLanguage(); }
+        if (del && !deletePrev && noclipEnabled)
+        {
+            noclipEnabled = false;
+            btnNoclip.BackColor = cRed;
+            UpdateLanguage();
+            PostKeyToGame(hwnd, 0x2E);
+        }
         deletePrev = del;
 
         bool f12 = (GetAsyncKeyState(0x7B) & 0x8000) != 0;
-        if (f12 && !f12Prev) { godModeEnabled = !godModeEnabled; btnGodMode.BackColor = godModeEnabled ? cGreen : cRed; UpdateLanguage(); }
+        if (f12 && !f12Prev)
+        {
+            godModeEnabled = !godModeEnabled;
+            btnGodMode.BackColor = godModeEnabled ? cGreen : cRed;
+            UpdateLanguage();
+            PostKeyToGame(hwnd, 0x7B);
+        }
         f12Prev = f12;
+
+        // F1–F10 interception: trainer posts the mapped F13–F22 so the game
+        // never sees raw F1–F10.  The game's DefUser.ini only has bindings
+        // for F13-F22, not F1-F10.
+        for (int i = 0; i < 10; i++)
+        {
+            bool pressed = (GetAsyncKeyState(FkVkCodes[i]) & 0x8000) != 0;
+            if (pressed && !fKeyPrev[i])
+                PostKeyToGame(hwnd, FkTargetVks[i]);
+            fKeyPrev[i] = pressed;
+        }
 
         if (noclipEnabled && GetForegroundWindow() == hwnd)
         {
