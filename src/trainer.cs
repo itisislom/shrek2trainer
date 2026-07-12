@@ -320,7 +320,10 @@ public class TrainerForm : Form
                 if (!CheckGame()) return;
                 IntPtr hwnd = FindGameHwnd();
                 if (hwnd != IntPtr.Zero)
-                    new Thread(() => ExecGameCommand(hwnd, "SwitchControlToPawn " + PawnNames[ci])) { IsBackground = true }.Start();
+                {
+                    ushort targetVk = (ushort)(0x7C + ci);
+                    new Thread(() => PostKeyToGame(hwnd, targetVk)) { IsBackground = true }.Start();
+                }
             };
             grpChars.Controls.Add(b);
         }
@@ -448,7 +451,7 @@ public class TrainerForm : Form
         IntPtr hwnd = FindGameHwnd();
         if (hwnd == IntPtr.Zero) return;
         noclipEnabled = !noclipEnabled;
-        ExecGameCommand(hwnd, noclipEnabled ? "fly | ghost" : "walk");
+        new Thread(() => PostKeyToGame(hwnd, noclipEnabled ? (ushort)0x2D : (ushort)0x2E)) { IsBackground = true }.Start();
         if (!noclipEnabled)
         {
             if (noclipShiftDown) { PressKeyUp(0x11); noclipShiftDown = false; }
@@ -462,7 +465,7 @@ public class TrainerForm : Form
         IntPtr hwnd = FindGameHwnd();
         if (hwnd == IntPtr.Zero) return;
         godModeEnabled = !godModeEnabled;
-        ExecGameCommand(hwnd, "god");
+        new Thread(() => PostKeyToGame(hwnd, 0x7B)) { IsBackground = true }.Start();
         Invoke(new Action(() => { btnGodMode.BackColor = godModeEnabled ? cGreen : cRed; UpdateLanguage(); }));
     }
 
@@ -471,19 +474,29 @@ public class TrainerForm : Form
         if (!CheckGame()) return;
         lblCoinsStatus.ForeColor = cMuted;
         lblCoinsStatus.Text = lang == "EN" ? "Sending..." : "Отправка...";
-        new Thread(() =>
+        
+        ushort vk = 0;
+        if (amount == 100) vk = 0x24; // Home
+        else if (amount == 1000) vk = 0x21; // PageUp
+        else if (amount == 10000) vk = 0x23; // End
+        else if (amount == 50000) vk = 0x22; // PageDown
+
+        if (vk != 0)
         {
-            IntPtr hwnd = FindGameHwnd();
-            if (hwnd == IntPtr.Zero) return;
-            ExecGameCommand(hwnd, "AddCoins " + amount);
-            Invoke(new Action(() =>
+            new Thread(() =>
             {
-                lblCoinsStatus.ForeColor = cAccent;
-                lblCoinsStatus.Text = lang == "EN"
-                    ? string.Format("Added {0} coins.", amountLabel)
-                    : string.Format("Добавлено {0} монет.", amountLabel);
-            }));
-        }) { IsBackground = true }.Start();
+                IntPtr hwnd = FindGameHwnd();
+                if (hwnd == IntPtr.Zero) return;
+                PostKeyToGame(hwnd, vk);
+                Invoke(new Action(() =>
+                {
+                    lblCoinsStatus.ForeColor = cAccent;
+                    lblCoinsStatus.Text = lang == "EN"
+                        ? string.Format("Added {0} coins.", amountLabel)
+                        : string.Format("Добавлено {0} монет.", amountLabel);
+                }));
+            }) { IsBackground = true }.Start();
+        }
     }
 
     // ─── Level launch ─────────────────────────────────────────────────────────
@@ -513,9 +526,62 @@ public class TrainerForm : Form
                 int at = lines.FindIndex(l => l.Trim() == "[Engine.HUD]");
                 if (at < 0) at = lines.Count;
                 lines.InsertRange(at, Bindings);
+                EnsureConsoleEnabled(lines);
                 File.WriteAllLines(path, lines.ToArray());
             }
             catch { }
+        }
+    }
+
+    static void EnsureConsoleEnabled(List<string> lines)
+    {
+        int consoleSectionIdx = lines.FindIndex(l => l.Trim().Equals("[Engine.Console]", StringComparison.OrdinalIgnoreCase));
+        if (consoleSectionIdx < 0)
+        {
+            lines.Add("[Engine.Console]");
+            lines.Add("ConsoleKey=Tilde");
+            lines.Add("bAllowConsole=True");
+            lines.Add("ConsolePlayerMenu=True");
+        }
+        else
+        {
+            bool hasConsoleKey = false;
+            bool hasAllowConsole = false;
+            int insertPos = consoleSectionIdx + 1;
+            
+            for (int i = consoleSectionIdx + 1; i < lines.Count; i++)
+            {
+                string trimLine = lines[i].Trim();
+                if (trimLine.StartsWith("["))
+                {
+                    insertPos = i;
+                    break;
+                }
+                if (trimLine.StartsWith("ConsoleKey=", StringComparison.OrdinalIgnoreCase))
+                {
+                    lines[i] = "ConsoleKey=Tilde";
+                    hasConsoleKey = true;
+                }
+                else if (trimLine.StartsWith("bAllowConsole=", StringComparison.OrdinalIgnoreCase))
+                {
+                    lines[i] = "bAllowConsole=True";
+                    hasAllowConsole = true;
+                }
+                if (i == lines.Count - 1)
+                {
+                    insertPos = lines.Count;
+                }
+            }
+            
+            if (!hasAllowConsole)
+            {
+                lines.Insert(insertPos, "bAllowConsole=True");
+                insertPos++;
+            }
+            if (!hasConsoleKey)
+            {
+                lines.Insert(insertPos, "ConsoleKey=Tilde");
+            }
         }
     }
 
@@ -566,7 +632,6 @@ public class TrainerForm : Form
             noclipEnabled = !noclipEnabled;
             btnNoclip.BackColor = noclipEnabled ? cGreen : cRed;
             UpdateLanguage();
-            new Thread(() => ExecGameCommand(hwnd, noclipEnabled ? "fly | ghost" : "walk")) { IsBackground = true }.Start();
         }
         insertPrev = ins;
 
@@ -576,7 +641,6 @@ public class TrainerForm : Form
             noclipEnabled = false;
             btnNoclip.BackColor = cRed;
             UpdateLanguage();
-            new Thread(() => ExecGameCommand(hwnd, "walk")) { IsBackground = true }.Start();
         }
         deletePrev = del;
 
@@ -586,26 +650,19 @@ public class TrainerForm : Form
             godModeEnabled = !godModeEnabled;
             btnGodMode.BackColor = godModeEnabled ? cGreen : cRed;
             UpdateLanguage();
-            new Thread(() => ExecGameCommand(hwnd, "god")) { IsBackground = true }.Start();
         }
         f12Prev = f12;
 
-        // Periodic health refresh — keeps god mode alive across level transitions.
-        // Uses console command "set player Health 999" (no toggle cycle).
-        if (godModeEnabled && (DateTime.Now - lastGodModeRefresh).TotalSeconds >= 12)
-        {
-            new Thread(() => ExecGameCommand(hwnd, "set player Health 999")) { IsBackground = true }.Start();
-            lastGodModeRefresh = DateTime.Now;
-        }
-
-        // F1–F10 interception: execute SwitchControlToPawn via console command.
+        // F1–F10 interception: trainer posts the mapped F13–F22 so the game
+        // never sees raw F1–F10. The game's DefUser.ini only has bindings
+        // for F13-F22, not F1-F10.
         for (int i = 0; i < 10; i++)
         {
             bool pressed = (GetAsyncKeyState(FkVkCodes[i]) & 0x8000) != 0;
             if (pressed && !fKeyPrev[i])
             {
-                int idx = i;
-                new Thread(() => ExecGameCommand(hwnd, "SwitchControlToPawn " + PawnNames[idx])) { IsBackground = true }.Start();
+                ushort targetVk = (ushort)(0x7C + i);
+                new Thread(() => PostKeyToGame(hwnd, targetVk)) { IsBackground = true }.Start();
             }
             fKeyPrev[i] = pressed;
         }
