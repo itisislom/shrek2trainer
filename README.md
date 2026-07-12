@@ -1,161 +1,103 @@
+# Shrek 2 Trainer & Cheat Injector (2004)
 
-<p align="center">
-  <img src="https://github.com/itisislom/shrek2trainer/raw/main/assets/logo.svg" alt="Shrek 2 Trainer" width="200"/>
-</p>
+[**Русская версия инструкции доступна ниже / Russian version is available below**](#russian-readme)
 
-<h1 align="center">🟢 SHREK 2 TRAINER 🟤</h1>
-
-<p align="center">
-  <strong>The ultimate trainer for Shrek 2 (2004) — Unreal Engine 2.5</strong>
-  <br/>
-  <em>by <a href="https://github.com/itisislom">itisislom</a></em>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/platform-Windows-blue" alt="Platform"/>
-  <img src="https://img.shields.io/badge/language-C%23-brightgreen" alt="Language"/>
-  <img src="https://img.shields.io/badge/license-MIT-green" alt="License"/>
-  <img src="https://img.shields.io/badge/game-Shrek%202%20(2004)-success" alt="Game"/>
-</p>
+A lightweight C#-based trainer and hotkey injector for the classic **Shrek 2 (2004)** game on PC. It allows character switching, noclip, god mode, spawning items, and interface toggling natively.
 
 ---
 
-## 🌟 Features
+## English README
 
-| Feature               | Key            | Description                                      |
-|-----------------------|----------------|--------------------------------------------------|
-| 🧊 **Noclip**         | `Insert` / `Delete` | Walk through walls (ghost mode)              |
-| 👑 **God Mode**       | `F12`          | Become invincible                                |
-| 🪙 **Add 999 Coins**  | `PageUp`       | Adds 999 coins instantly                         |
-| 🎮 **Set Custom Coins** | GUI Button   | Enter any coin amount via the trainer UI         |
-| 👥 **Switch Character** | `F1`–`F10`   | Switch between Shrek, Donkey, PIB, Fiona, etc.   |
-| 🗺 **Launch Any Level** | GUI         | Select and launch any level with one click       |
-| 🌍 **Bilingual**      | EN / RU        | English and Russian interface                    |
-
----
-
-## 🎮 How to Use
-
-1. **Download** the latest `Shrek2Trainer.exe` from [Releases](https://github.com/itisislom/shrek2trainer/releases)
-2. **Extract** to your `Shrek 2` game folder
-3. **Launch** `Shrek2Trainer.exe` **as Administrator**
-4. **Start** the game via the trainer's **Launch + Trainer** button (this applies keybindings automatically)
-5. **Enjoy!** All hotkeys work in-game
-
-> **⚠️ Important:** The trainer must be run as Administrator to send keys to the game process.
-
-### Coin System (How It Works)
-
-Unlike many trainers, this one doesn't rely on unreliable memory scanning. Instead, it leverages the game's own `AddCoins` exec function through Unreal Engine's input binding system — the same way `F12=god` works in the `.ini` file. This is **100% reliable** and game-version independent.
-
-```
-exec function AddCoins(int H)
-{
-    if(Level.PlayerHeroActor == none) return;
-    KWPawn(Level.InventoryCarrierPawn).AddToInventoryCollection(Class'SHGame.CoinCollection', H);
-}
-```
+### Features
+* **Noclip (Ghost Mode)** — Fly through walls. Control height using `Ctrl` and `Space`.
+* **God Mode** — Complete invulnerability (instantly updates health).
+* **Character Switch** — Instantly play as Shrek, Donkey, Puss in Boots, Fiona, King, or Mongo (F1–F10).
+* **Coins Spawning** — Add coins to buy potions instantly.
+* **Playable PIB Spawn** — Summon a fully controllable Puss in Boots as an NPC.
+* **Coins Stack Spawn** — Spawn visual coins on the ground.
+* **Toggle HUD** — Hide/show all game HUD interfaces (health, icons, inventory).
+* **Level Selector** — Launch any game level directly from the trainer interface.
 
 ---
 
-## 🔧 Building from Source
+### Installation & Setup
 
-```bash
-# Clone the repo
-git clone https://github.com/itisislom/shrek2trainer.git
-cd shrek2trainer
-
-# Compile with PowerShell
-Add-Type -ReferencedAssemblies "System.Windows.Forms","System.Drawing" `
-  -OutputAssembly "Shrek2Trainer.exe" `
-  -OutputType WindowsApplication `
-  -Path "src\trainer.cs"
-```
-
-**Requirements:**
-- Windows with .NET Framework (built-in)
-- No external dependencies — pure C# WinForms
+1. **Download the Release**: Download `Shrek2Trainer.zip` from the GitHub Releases.
+2. **Extract Files**: Copy `Shrek2Trainer.exe` and `DefUser.ini` directly into your game's **`System`** folder (where `game.exe` is located, e.g., `C:\Games\Shrek 2\System\`).
+   > *Note: If asked, overwrite the existing `DefUser.ini`. The trainer will also automatically update your `My Documents\Shrek 2\User.ini` to sync hotkeys.*
+3. **Run**:
+   * Open `Shrek2Trainer.exe`.
+   * Click **Launch + Trainer** or start the game normally.
 
 ---
 
-## 📁 Repository Structure
+### In-Game Hotkeys
 
-```
-shrek2trainer/
-├── src/
-│   └── trainer.cs          # Full source code (C# WinForms)
-├── assets/
-│   └── logo.svg            # Project logo
-├── Shrek2Trainer.exe        # Pre-compiled binary
-└── README.md                # This file
-```
-
----
-
-## 📜 License
-
-MIT © 2026 [itisislom](https://github.com/itisislom)
+| Hotkey | Action | Notes |
+|---|---|---|
+| **`F1` – `F10`** | Switch Active Character | F1=Shrek, F3=Donkey, F5=Puss, F8=Mongo, F9=Mongo without Shrek |
+| **`Insert`** | Toggle Noclip (Fly) | Fly through walls |
+| **`Delete`** | Disable Noclip | Return to normal walking |
+| **`F12`** | Enable God Mode | Restores health to max and grants invulnerability |
+| **`NumLock`** | Hide / Show HUD | Toggles the HUD and inventory visibility |
+| **`Num /`** | Spawn Coins Stack | Spawns a collectable coin stack |
+| **`Num *`** | Spawn Controllable PIB | Summons playable Puss in Boots as a companion |
+| **`Home`** | Add 100 Coins | Instant coin injection |
+| **`PageUp`** | Add 1,000 Coins | Instant coin injection |
+| **`End`** | Add 10,000 Coins | Instant coin injection |
+| **`PageDown`** | Add 50,000 Coins | Instant coin injection |
 
 ---
 
-## 🧑‍💻 Author
+<a name="russian-readme"></a>
 
-**Islom Sadriddinov** (@itisislom)  
-First-ever fully featured trainer for Shrek 2 (2004).  
-Built with dedication, litres of coffee, and a deep love for this childhood classic.
+## Русская версия (Russian README)
 
-<p align="center">
-  <sub>Shrek 2 © 2004 DreamWorks Animation / Activision. This trainer is a fan project and is not affiliated with the original developers.</sub>
-</p>
+Легковесный трейнер и инжектор горячих клавиш для классической игры **Шрек 2 (2004)** на ПК. Позволяет переключать персонажей, летать сквозь стены, получать бессмертие, спавнить монеты и Кота в Сапогах напрямую в игре.
 
 ---
-
-## 🇷🇺 Русская версия
-
-<h2 align="center">🟢 ШРЕК 2 ТРЕЙНЕР 🟤</h2>
-
-<p align="center">
-  <strong>Лучший трейнер для игры Shrek 2 (2004)</strong>
-</p>
 
 ### Возможности
-
-| Функция               | Клавиша        | Описание                                      |
-|-----------------------|----------------|-----------------------------------------------|
-| 🧊 **Ноуклип**        | `Insert` / `Delete` | Хождение сквозь стены                   |
-| 👑 **Бессмертие**     | `F12`          | Неуязвимость                                  |
-| 🪙 **Монеты +999**    | `PageUp`       | Мгновенно добавляет 999 монет                 |
-| 🎮 **Свои монеты**    | Кнопка         | Введите любое количество через интерфейс      |
-| 👥 **Смена героя**    | `F1`–`F10`     | Шрек, Осёл, Кот в сапогах, Фиона и другие     |
-| 🗺 **Любой уровень**  | Интерфейс      | Запуск любого уровня в один клик              |
-| 🌍 **Два языка**      | EN / RU        | Русский и английский интерфейс                |
-
-### Как пользоваться
-
-1. **Скачай** `Shrek2Trainer.exe` из [Releases](https://github.com/itisislom/shrek2trainer/releases)
-2. **Положи** в папку с игрой Shrek 2
-3. **Запусти** `Shrek2Trainer.exe` **от имени Администратора**
-4. **Запусти игру** через кнопку **Launch + Trainer** в трейнере
-5. **Пользуйся!**
-
-> **⚠️ Важно:** Трейнер должен быть запущен от Администратора.
-
-### Система монет (как это работает)
-
-Вместо ненадёжного сканирования памяти трейнер использует родную функцию `AddCoins` движка Unreal Engine через систему биндингов `.ini` — точно так же, как работает `F12=god`. Это **100% надёжно** и не зависит от версии игры.
-
-### Лицензия
-
-MIT © 2026 itisislom
-
-### Автор
-
-**Islom Sadriddinov** (@itisislom)  
-Первый в мире полноценный трейнер для Shrek 2 (2004).  
-Создан с душой, любовью к этой классике детства и чашками кофе.
+* **Сквозь стены (Ноуклип)** — Полет сквозь стены. Управление высотой полета кнопками `Ctrl` и `Пробел`.
+* **Бессмертие (Режим Бога)** — Полная неуязвимость.
+* **Смена персонажей** — Переключение на любого героя (Шрек, Осёл, Кот в Сапогах, Фиона, Король, Монго) по кнопкам F1–F10.
+* **Добавление монет** — Мгновенное добавление монет для покупки зелий.
+* **Спавн монет на землю** — Создание собираемой стопки монет перед персонажем.
+* **Скрытие интерфейса** — Скрытие или показ всех элементов интерфейса (здоровье, монеты, инвентарь) в один клик.
+* **Спавн Кота в Сапогах** — Спавнит полностью играбельного и живого Кота в Сапогах как напарника.
+* **Запуск уровней** — Возможность запустить любой уровень игры прямо из меню трейнера.
 
 ---
 
-<p align="center">
-  <sub>Shrek 2 © 2004 DreamWorks Animation / Activision. Трейнер является фанатским проектом и не аффилирован с оригинальными разработчиками.</sub>
-</p>
+### Инструкция по установке
+
+1. **Скачайте файлы**: Скачайте архив `Shrek2Trainer.zip` со страницы релизов.
+2. **Перенесите в игру**: Скопируйте файлы `Shrek2Trainer.exe` и `DefUser.ini` напрямую в папку **`System`** вашей игры (туда, где лежит `game.exe`, например: `D:\Games\Shrek 2\System\`).
+   > *Примечание: Если система попросит перезаписать `DefUser.ini`, соглашайтесь. Трейнер также автоматически обновит файл `User.ini` в ваших Документах (`Мои документы\Shrek 2\User.ini`) для синхронизации клавиш.*
+3. **Запустите**:
+   * Запустите программу `Shrek2Trainer.exe`.
+   * Нажмите **Запустить + Трейнер** или запустите игру как обычно.
+
+---
+
+### Горячие клавиши в игре
+
+| Клавиша | Действие | Описание |
+|---|---|---|
+| **`F1` – `F10`** | Смена персонажа | F1=Шрек, F3=Осёл, F5=Кот, F8=Монго, F9=Монго без Шрека |
+| **`Insert`** | Включить полет (Ноуклип) | Позволяет летать сквозь текстуры |
+| **`Delete`** | Выключить полет | Возвращает обычную ходьбу |
+| **`F12`** | Включить бессмертие | Восстанавливает здоровье и дает неуязвимость |
+| **`NumLock`** | Скрыть / Показать HUD | Скрывает интерфейс и инвентарь |
+| **`Num /`** | Спавн монет на землю | Создает стопку монет перед вами |
+| **`Num *`** | Спавн Кота в Сапогах | Спавнит играбельного Кота в Сапогах как напарника |
+| **`Home`** | Добавить 100 монет | Быстрое добавление монет |
+| **`PageUp`** | Добавить 1 000 монет | Быстрое добавление монет |
+| **`End`** | Добавить 10 000 монет | Быстрое добавление монет |
+| **`PageDown`** | Добавить 50 000 монет | Быстрое добавление монет |
+
+---
+
+## Requirements / Требования
+* Windows 7, 8, 10, 11
+* .NET Framework 4.5+

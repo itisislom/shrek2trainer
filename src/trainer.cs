@@ -17,6 +17,7 @@ public class TrainerForm : Form
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr wp, IntPtr lp);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
 
     [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public InputUnion u; }
     [StructLayout(LayoutKind.Explicit)]   public struct InputUnion
@@ -56,16 +57,34 @@ public class TrainerForm : Form
     {
         lock (consoleLock)
         {
-            PostKeyToGame(hwnd, 0xC0);
-            Thread.Sleep(250);
-            foreach (char ch in command)
+            // Bring game window to foreground so SendInput reaches it
+            SetForegroundWindow(hwnd);
+            Thread.Sleep(80);
+
+            // Open console via SendInput (UE2 requires real hardware-level input for console)
+            PressKeyDown(0xC0); // Tilde ~
+            Thread.Sleep(150);
+            PressKeyUp(0xC0);
+            Thread.Sleep(350);
+
+            // Type command character by character via WM_CHAR (works without focus for text)
+            foreach (char c in command)
             {
-                PostMessage(hwnd, WM_CHAR, (IntPtr)ch, IntPtr.Zero);
+                PostMessage(hwnd, WM_CHAR, (IntPtr)c, IntPtr.Zero);
                 Thread.Sleep(25);
             }
-            PostKeyToGame(hwnd, 0x0D);
-            Thread.Sleep(150);
-            PostKeyToGame(hwnd, 0xC0);
+            Thread.Sleep(80);
+
+            // Press Enter to execute via SendInput
+            PressKeyDown(0x0D);
+            Thread.Sleep(80);
+            PressKeyUp(0x0D);
+            Thread.Sleep(300);
+
+            // Close console
+            PressKeyDown(0xC0);
+            Thread.Sleep(100);
+            PressKeyUp(0xC0);
         }
     }
 
@@ -135,7 +154,10 @@ public class TrainerForm : Form
         "Home=AddCoins 100",
         "PageUp=AddCoins 1000",
         "End=AddCoins 10000",
-        "PageDown=AddCoins 50000"
+        "PageDown=AddCoins 50000",
+        "NumLock=ToggleHud",
+        "GreySlash=summon SHGame.CoinStack",
+        "GreyStar=summon SHGame.PIB"
     };
 
     static readonly string[] PawnNames = {
@@ -149,6 +171,7 @@ public class TrainerForm : Form
     bool noclipEnabled, godModeEnabled, noclipShiftDown, noclipSpaceDown;
     bool insertPrev, deletePrev, f12Prev;
     bool[] fKeyPrev = new bool[10];
+    bool[] customPrev = new bool[20];
     DateTime lastGodModeRefresh = DateTime.MinValue;
     string lang = "EN";
     string gameDir, gameExe;
@@ -158,7 +181,7 @@ public class TrainerForm : Form
     Label   lblTitle, lblAuthor, lblStatus;
     Button  btnLangEN, btnLangRU;
     TabControl tabs;
-    TabPage tabTrainer, tabLevels;
+    TabPage tabTrainer, tabExtra, tabLevels;
 
     Button  btnNoclip, btnGodMode;
 
@@ -171,6 +194,10 @@ public class TrainerForm : Form
     Button  btnLaunchLevel, btnLaunchWithTrainer;
     Label   lblLevelHint;
     System.Windows.Forms.Timer loopTimer;
+
+    // Extra Tab Controls
+    GroupBox grpExtraFuncs;
+    Button btnExtraHud, btnExtraCoins, btnExtraPib;
 
     // ── Shrek palette: swamp greens + ogre gold ────────────────────────────────
     Color cBg     = Color.FromArgb(20, 32, 18);
@@ -248,8 +275,9 @@ public class TrainerForm : Form
 
         tabs = new TabControl { Location = new Point(12, 104), Size = new Size(490, 432), Font = fUI };
         tabTrainer = new TabPage { BackColor = cBg };
+        tabExtra   = new TabPage { BackColor = cBg };
         tabLevels  = new TabPage { BackColor = cBg };
-        tabs.Controls.AddRange(new Control[] { tabTrainer, tabLevels });
+        tabs.Controls.AddRange(new Control[] { tabTrainer, tabExtra, tabLevels });
         Controls.Add(tabs);
 
         // ── Trainer tab ──────────────────────────────────────────────────────
@@ -331,7 +359,52 @@ public class TrainerForm : Form
         // Guide
         lblGuide = new Label { Font = new Font("Consolas", 9f), ForeColor = cMuted, Location = new Point(8, 316), Size = new Size(472, 82), BackColor = cCard, Padding = new Padding(12) };
         tabTrainer.Controls.Add(lblGuide);
+        // ── Extra tab layout ─────────────────────────────────────────────────
+        grpExtraFuncs = new GroupBox { Font = fBold, ForeColor = cGold, Size = new Size(472, 380), Location = new Point(8, 8) };
+        
+        btnExtraHud   = MakeBtn(new Point(16, 32),  new Size(440, 50), new Font("Segoe UI", 10f, FontStyle.Bold), cCard);
+        btnExtraCoins = MakeBtn(new Point(16, 100), new Size(440, 50), new Font("Segoe UI", 10f, FontStyle.Bold), cCard);
+        btnExtraPib   = MakeBtn(new Point(16, 168), new Size(440, 50), new Font("Segoe UI", 10f, FontStyle.Bold), cCard);
 
+        foreach (Button b in new[] { btnExtraHud, btnExtraCoins, btnExtraPib })
+        {
+            b.ForeColor = cText;
+            b.FlatAppearance.BorderSize = 1;
+            b.FlatAppearance.BorderColor = cMuted;
+        }
+
+        btnExtraHud.Click += (s, e) =>
+        {
+            if (!CheckGame()) return;
+            IntPtr hwnd = FindGameHwnd();
+            if (hwnd != IntPtr.Zero)
+            {
+                new Thread(() => PostKeyToGame(hwnd, 0x90)) { IsBackground = true }.Start(); // NumLock
+            }
+        };
+
+        btnExtraCoins.Click += (s, e) =>
+        {
+            if (!CheckGame()) return;
+            IntPtr hwnd = FindGameHwnd();
+            if (hwnd != IntPtr.Zero)
+            {
+                new Thread(() => PostKeyToGame(hwnd, 0x6F)) { IsBackground = true }.Start(); // Num /
+            }
+        };
+
+        btnExtraPib.Click += (s, e) =>
+        {
+            if (!CheckGame()) return;
+            IntPtr hwnd = FindGameHwnd();
+            if (hwnd != IntPtr.Zero)
+            {
+                new Thread(() => PostKeyToGame(hwnd, 0x6A)) { IsBackground = true }.Start(); // Num *
+            }
+        };
+
+        grpExtraFuncs.Controls.AddRange(new Control[] { btnExtraHud, btnExtraCoins, btnExtraPib });
+        tabExtra.Controls.Add(grpExtraFuncs);
         // ── Levels tab ───────────────────────────────────────────────────────
         lstLevels = new ListBox { Font = fUI, BackColor = cCard, ForeColor = cText, BorderStyle = BorderStyle.FixedSingle, Location = new Point(8, 8), Size = new Size(472, 280), IntegralHeight = false };
         lstLevels.SelectedIndexChanged += (s, e) => UpdateLevelButtons();
@@ -369,8 +442,8 @@ public class TrainerForm : Form
         btnLangEN.BackColor = en ? cAccent : Color.FromArgb(30, 46, 24);
         btnLangRU.BackColor = en ? Color.FromArgb(30, 46, 24) : cAccent;
         tabTrainer.Text = en ? "Trainer"  : "Трейнер";
+        tabExtra.Text   = en ? "Extra" : "Доп. Функции";
         tabLevels.Text  = en ? "Levels"   : "Уровни";
-
         btnNoclip.Text  = en
             ? "Noclip: "    + (noclipEnabled  ? "ENABLED" : "DISABLED")
             : "Сквозь стены: " + (noclipEnabled ? "ВКЛ" : "ВЫКЛ");
@@ -388,22 +461,22 @@ public class TrainerForm : Form
             lblCoinsStatus.Text = en ? "Click a button while in-level to add coins instantly." : "Нажмите кнопку в уровне, чтобы мгновенно добавить монеты.";
 
         lblGuide.Text = en
-            ? "Hotkeys:\n\n"
-            + "  Insert         Toggle Noclip (ghost mode)\n"
-            + "  Delete         Disable Noclip (walk mode)\n"
-            + "  F12            Toggle God Mode\n"
-            + "  F1-F10         Switch character (F9 = Mongo w/o Shrek)\n\n"
-            + "Coins, god mode, noclip, and characters all use the\n"
-            + "in-game console (tilde key) — no INI bindings needed.\n"
-            + "Works even if the game was launched before the trainer."
-            : "Горячие клавиши:\n\n"
-            + "  Insert         Вкл/Выкл ноуклип\n"
-            + "  Delete         Выключить ноуклип\n"
-            + "  F12            Вкл/Выкл бессмертие\n"
-            + "  F1-F10         Смена персонажа\n\n"
-            + "Монеты, бессмертие, ноуклип и персонажи работают\n"
-            + "через консоль игры (тильда) — без привязки к INI.\n"
-            + "Работает даже если игра запущена до трейнера.";
+            ? "Hotkeys:\n"
+            + "  Insert          Toggle Noclip (ghost mode)\n"
+            + "  Delete          Disable Noclip (walk mode)\n"
+            + "  F1-F10          Switch character (F9 = Mongo w/o Shrek)\n"
+            + "  F12             Toggle God Mode\n"
+            + "  NumLock         Toggle HUD\n"
+            + "  Num /           Spawn Coins\n"
+            + "  Num *           Spawn Playable Puss in Boots"
+            : "Горячие клавиши:\n"
+            + "  Insert          Вкл/Выкл ноуклип\n"
+            + "  Delete          Выключить ноуклип\n"
+            + "  F1-F10          Смена персонажа\n"
+            + "  F12             Вкл/Выкл бессмертие\n"
+            + "  NumLock         Скрыть интерфейс\n"
+            + "  Num /           Спавн монет\n"
+            + "  Num *           Спавн Кота в Сапогах (играбельный)";
 
         int sel = lstLevels.SelectedIndex;
         lstLevels.Items.Clear();
@@ -413,6 +486,11 @@ public class TrainerForm : Form
         btnLaunchLevel.Text       = en ? "Launch Level"     : "Запустить";
         btnLaunchWithTrainer.Text = en ? "Launch + Trainer" : "Запустить + Трейнер";
         lblLevelHint.Text = en ? "Select a level and click a button." : "Выберите уровень и нажмите кнопку.";
+
+        grpExtraFuncs.Text = en ? "Extra Functions" : "Дополнительные функции";
+        btnExtraHud.Text   = en ? "Toggle HUD [NumLock]" : "Скрыть интерфейс [NumLock]";
+        btnExtraCoins.Text = en ? "Spawn Coins [Num /]" : "Спавн монет [Num /]";
+        btnExtraPib.Text   = en ? "Spawn Playable Puss in Boots [Num *]" : "Спавн Кота в Сапогах (играбельный) [Num *]";
 
         UpdateStatusLabel();
         UpdateLevelButtons();
@@ -469,6 +547,19 @@ public class TrainerForm : Form
         Invoke(new Action(() => { btnGodMode.BackColor = godModeEnabled ? cGreen : cRed; UpdateLanguage(); }));
     }
 
+    void RunFunCommand(string command)
+    {
+        if (!CheckGame()) return;
+        new Thread(() =>
+        {
+            IntPtr hwnd = FindGameHwnd();
+            if (hwnd != IntPtr.Zero)
+            {
+                ExecGameCommand(hwnd, command);
+            }
+        }) { IsBackground = true }.Start();
+    }
+
     void AddCoinsHotkey(int amount, string amountLabel)
     {
         if (!CheckGame()) return;
@@ -522,7 +613,7 @@ public class TrainerForm : Form
             try
             {
                 var lines = new List<string>(File.ReadAllLines(path));
-                lines.RemoveAll(l => Regex.IsMatch(l, @"^(F\d+|Insert|Delete|Home|End|PageUp|PageDown)="));
+                lines.RemoveAll(l => Regex.IsMatch(l, @"^(F\d+|Insert|Delete|Home|End|PageUp|PageDown|ScrollLock|NumLock|GreyStar|GreySlash|GreyPlus|GreyMinus|Separator|PrintScrn|Help|Select|Print|Execute|Cancel|Pause|Backspace|Tab|Clear|NumPad\d)=", RegexOptions.IgnoreCase));
                 int at = lines.FindIndex(l => l.Trim() == "[Engine.HUD]");
                 if (at < 0) at = lines.Count;
                 lines.InsertRange(at, Bindings);
