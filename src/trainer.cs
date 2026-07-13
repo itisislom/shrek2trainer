@@ -155,6 +155,7 @@ public class TrainerForm : Form
         "PageUp=AddCoins 1000",
         "End=AddCoins 10000",
         "PageDown=AddCoins 50000",
+        "ScrollLock=ToggleVisibility",
         "NumLock=ToggleHud",
         "GreySlash=summon SHGame.CoinStack",
         "GreyStar=summon SHGame.PIB"
@@ -197,7 +198,7 @@ public class TrainerForm : Form
 
     // Extra Tab Controls
     GroupBox grpExtraFuncs;
-    Button btnExtraHud, btnExtraCoins, btnExtraPib;
+    Button btnExtraHud, btnExtraCoins, btnExtraPib, btnExtraInvis;
 
     // ── Shrek palette: swamp greens + ogre gold ────────────────────────────────
     Color cBg     = Color.FromArgb(20, 32, 18);
@@ -362,11 +363,12 @@ public class TrainerForm : Form
         // ── Extra tab layout ─────────────────────────────────────────────────
         grpExtraFuncs = new GroupBox { Font = fBold, ForeColor = cGold, Size = new Size(472, 380), Location = new Point(8, 8) };
         
-        btnExtraHud   = MakeBtn(new Point(16, 32),  new Size(440, 50), new Font("Segoe UI", 10f, FontStyle.Bold), cCard);
-        btnExtraCoins = MakeBtn(new Point(16, 100), new Size(440, 50), new Font("Segoe UI", 10f, FontStyle.Bold), cCard);
-        btnExtraPib   = MakeBtn(new Point(16, 168), new Size(440, 50), new Font("Segoe UI", 10f, FontStyle.Bold), cCard);
+        btnExtraHud   = MakeBtn(new Point(16, 32),  new Size(216, 50), new Font("Segoe UI", 10f, FontStyle.Bold), cCard);
+        btnExtraCoins = MakeBtn(new Point(240, 32), new Size(216, 50), new Font("Segoe UI", 10f, FontStyle.Bold), cCard);
+        btnExtraPib   = MakeBtn(new Point(16, 100), new Size(216, 50), new Font("Segoe UI", 10f, FontStyle.Bold), cCard);
+        btnExtraInvis = MakeBtn(new Point(240, 100), new Size(216, 50), new Font("Segoe UI", 10f, FontStyle.Bold), cCard);
 
-        foreach (Button b in new[] { btnExtraHud, btnExtraCoins, btnExtraPib })
+        foreach (Button b in new[] { btnExtraHud, btnExtraCoins, btnExtraPib, btnExtraInvis })
         {
             b.ForeColor = cText;
             b.FlatAppearance.BorderSize = 1;
@@ -403,7 +405,17 @@ public class TrainerForm : Form
             }
         };
 
-        grpExtraFuncs.Controls.AddRange(new Control[] { btnExtraHud, btnExtraCoins, btnExtraPib });
+        btnExtraInvis.Click += (s, e) =>
+        {
+            if (!CheckGame()) return;
+            IntPtr hwnd = FindGameHwnd();
+            if (hwnd != IntPtr.Zero)
+            {
+                new Thread(() => PostKeyToGame(hwnd, 0x91)) { IsBackground = true }.Start(); // ScrollLock
+            }
+        };
+
+        grpExtraFuncs.Controls.AddRange(new Control[] { btnExtraHud, btnExtraCoins, btnExtraPib, btnExtraInvis });
         tabExtra.Controls.Add(grpExtraFuncs);
         // ── Levels tab ───────────────────────────────────────────────────────
         lstLevels = new ListBox { Font = fUI, BackColor = cCard, ForeColor = cText, BorderStyle = BorderStyle.FixedSingle, Location = new Point(8, 8), Size = new Size(472, 280), IntegralHeight = false };
@@ -466,6 +478,7 @@ public class TrainerForm : Form
             + "  Delete          Disable Noclip (walk mode)\n"
             + "  F1-F10          Switch character (F9 = Mongo w/o Shrek)\n"
             + "  F12             Toggle God Mode\n"
+            + "  ScrollLock      Invisibility (Toggle visibility)\n"
             + "  NumLock         Toggle HUD\n"
             + "  Num /           Spawn Coins\n"
             + "  Num *           Spawn Playable Puss in Boots"
@@ -474,6 +487,7 @@ public class TrainerForm : Form
             + "  Delete          Выключить ноуклип\n"
             + "  F1-F10          Смена персонажа\n"
             + "  F12             Вкл/Выкл бессмертие\n"
+            + "  ScrollLock      Невидимость (Невидимка)\n"
             + "  NumLock         Скрыть интерфейс\n"
             + "  Num /           Спавн монет\n"
             + "  Num *           Спавн Кота в Сапогах (играбельный)";
@@ -491,6 +505,7 @@ public class TrainerForm : Form
         btnExtraHud.Text   = en ? "Toggle HUD [NumLock]" : "Скрыть интерфейс [NumLock]";
         btnExtraCoins.Text = en ? "Spawn Coins [Num /]" : "Спавн монет [Num /]";
         btnExtraPib.Text   = en ? "Spawn Playable Puss in Boots [Num *]" : "Спавн Кота в Сапогах (играбельный) [Num *]";
+        btnExtraInvis.Text = en ? "Invisibility [ScrollLock]" : "Невидимость [ScrollLock]";
 
         UpdateStatusLabel();
         UpdateLevelButtons();

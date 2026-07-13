@@ -20,6 +20,7 @@ The trainer automatically binds and configures all hotkeys in the game settings 
 - Insert         : Toggle Noclip (fly through walls)
 - Delete         : Disable Noclip (return to normal walking)
 - F12            : Toggle God Mode (invulnerability)
+- ScrollLock     : Toggle Invisibility (hide from enemies)
 - NumLock        : Hide / Show HUD & inventory interface
 - Num / (slash)  : Spawn a collectable coin stack on the ground
 - Num * (star)   : Spawn a playable Puss in Boots companion
